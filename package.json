@@ -1,0 +1,36 @@
+{
+  "name": "magpie-omnirush",
+  "version": "0.1.0",
+  "description": "OmniRush (omnirush.ai) as a magpie / OpenCode provider: device-code sign-in, the Responses-API gateway behind OmniRush's client gate, live model catalog and the daily/weekly token balance.",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "lib/",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "magpie",
+    "opencode",
+    "omnirush",
+    "provider",
+    "responses-api"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MaiMai0812/magpie-omnirush.git"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "check": "node --check index.mjs && node --check lib/omnirush.mjs && node --check lib/errors.mjs && node --check lib/chat.mjs"
+  },
+  "magpie": {
+    "maxConcurrency": 4,
+    "icon": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIHZpZXdCb3g9IjAgMCAzMiAzMiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIHJ4PSI3IiBmaWxsPSIjMTAxODI4Ii8+PHBhdGggZD0iTTE2IDZhMTAgMTAgMCAxIDAgMCAyMCAxMCAxMCAwIDAgMCAwLTIwWm0wIDMuMmE2LjggNi44IDAgMSAxIDAgMTMuNiA2LjggNi44IDAgMCAxIDAtMTMuNloiIGZpbGw9IiNGRkZGRkYiLz48cGF0aCBkPSJNMTUgMTFoMnY1LjRsNCAyLjMtMSAxLjctNS0yLjlWMTFaIiBmaWxsPSIjMjJEM0VFIi8+PC9zdmc+"
+  }
+}
