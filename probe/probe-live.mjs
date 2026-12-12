@@ -15,6 +15,7 @@ import { readFileSync } from "node:fs"
 import { createTranslator, CLIENT_UA, CLIENT_LABEL, RESPONSES_PATH, newSessionId } from "../lib/omnirush.mjs"
 
 const CREDENTIALS = "C:/Users/superv/.dsh/.credentials.yaml"
+const PLUGIN_AUTH = "C:/Users/superv/.config/magpie/plugin-auth.json"
 const BASE = "https://omnirush.ai"
 
 let pass = 0
@@ -29,13 +30,38 @@ const check = (ok, label, detail = "") => {
   }
 }
 
+/**
+ * The live token.
+ *
+ * Read from the plugin's own store first, DSH's second: a refresh rotates the
+ * pair, so whichever copy was most recently renewed is the only valid one.
+ * Reading DSH's would hand the probe a retired token and report every account
+ * route as 401 — a failure of the probe, not of the plugin.
+ */
 function loadToken() {
-  const text = readFileSync(CREDENTIALS, "utf8")
-  const match = text.match(/OMNIRUSH_ACCOUNT_[0-9A-F]+:\s*'([^']+)'/)
-  if (!match) throw new Error("no OMNIRUSH_ACCOUNT_* credential found")
-  const credential = JSON.parse(match[1])
-  if (typeof credential.deviceToken !== "string") throw new Error("credential has no deviceToken")
-  return credential
+  const candidates = []
+  try {
+    const auth = JSON.parse(readFileSync(PLUGIN_AUTH, "utf8"))
+    const record = auth?.omnirush
+    if (record) {
+      const blob = record.credential ?? record.metadata?.credential
+      if (typeof blob === "string") candidates.push(JSON.parse(blob))
+      if (typeof record.access === "string") candidates.push({ deviceToken: record.access, refreshToken: record.refresh })
+    }
+  } catch {}
+  try {
+    const text = readFileSync(CREDENTIALS, "utf8")
+    const match = text.match(/OMNIRUSH_ACCOUNT_[0-9A-F]+:\s*'([^']+)'/)
+    if (match) candidates.push(JSON.parse(match[1]))
+  } catch {}
+  // The freshest one wins; an expired token makes the whole probe meaningless.
+  candidates.sort((a, b) => (b.expiresAt ?? 0) - (a.expiresAt ?? 0))
+  const chosen = candidates.find((credential) => typeof credential.deviceToken === "string")
+  if (!chosen) throw new Error("no OmniRush device token found (plugin-auth.json or DSH's store)")
+  if (typeof chosen.expiresAt === "number" && chosen.expiresAt < Date.now()) {
+    console.log(`  ! the token expired at ${new Date(chosen.expiresAt).toISOString()} — run the plugin's refresh first`)
+  }
+  return chosen
 }
 
 async function req(path, { method = "GET", token, body, extra = {} } = {}) {

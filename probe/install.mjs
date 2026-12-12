@@ -12,6 +12,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import os from "node:os"
+import { fileURLToPath } from "node:url"
 import { execFileSync, spawn } from "node:child_process"
 
 const CFG = path.join(os.homedir(), ".config", "magpie")
@@ -19,7 +20,9 @@ const SPEC = "github:MaiMai0812/magpie-omnirush"
 const DEP_NAME = "magpie-omnirush"
 const GATEWAY = "http://127.0.0.1:3425"
 const MAGPIE = "D:/IT/magpie/magpie.exe"
-const PROJECT = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"))
+// fileURLToPath, not a hand-rolled replace: the path has Chinese characters and
+// `new URL().pathname` hands those back percent-encoded.
+const PROJECT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
 const read = (file) => JSON.parse(fs.readFileSync(file, "utf8"))
 const write = (file, value) => {
@@ -66,12 +69,21 @@ if (existing) {
 }
 write(pluginsPath, plugins)
 
-// plugins/package.json — the dependency bun resolves and Magpie reads the name from.
-const pkg = read(pkgPath)
-pkg.dependencies ??= {}
-pkg.dependencies[DEP_NAME] = SPEC
-write(pkgPath, pkg)
-console.log(`plugins/package.json: ${DEP_NAME} → ${SPEC}`)
+// Install through magpie's own command, not by editing dependencies by hand.
+//
+// Why: writing plugins/package.json only declares the dependency — something
+// still has to run the resolver. `plugin add` does both (and records it in
+// bun.lock), and it is idempotent, so running it over an existing entry just
+// brings it up to date.
+try {
+  const out = execFileSync(MAGPIE, ["plugin", "add", SPEC], { encoding: "utf8", cwd: path.dirname(MAGPIE) })
+  const line = out.split("\n").find((row) => row.includes("magpie-omnirush")) ?? out.split("\n")[0]
+  console.log(`plugin add: ${line.trim()}`)
+} catch (error) {
+  // A failed add is not fatal here: the verify block below reports what the
+  // installed tree actually looks like, which is the fact that matters.
+  console.log(`plugin add reported: ${String(error.stdout ?? error.message).split("\n")[0]}`)
+}
 
 // Start it again and wait for the gateway.
 const child = spawn(MAGPIE, ["tray"], { detached: true, stdio: "ignore", cwd: path.dirname(MAGPIE), windowsHide: true })
